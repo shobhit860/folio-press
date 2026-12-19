@@ -1,0 +1,22 @@
+name: Build and smoke test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build UI, run backend tests and package app
+        run: docker build -t folio .
+      - name: Exercise the running store
+        run: |
+          docker run --name store -d -p 127.0.0.1:8080:8080 folio
+          trap 'docker logs store; docker rm -f store' EXIT
+          curl --retry 25 --retry-delay 2 --retry-connrefused -fsS http://localhost:8080/api/health
+          node smoke.mjs
